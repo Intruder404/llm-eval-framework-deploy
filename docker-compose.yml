@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  backend:
+    image: ghcr.io/intruder404/llm-eval-framework-backend:v4
+    container_name: llm-eval-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./input:/app/input
+      - ./output:/app/output
+      - ./configs:/app/configs
+    environment:
+      - LLM_API_KEY=${LLM_API_KEY:-EMPTY}
+      - LLM_BASE_URL=${LLM_BASE_URL:-http://host.docker.internal:8000/v1}
+    restart: unless-stopped
+
+  frontend:
+    image: ghcr.io/intruder404/llm-eval-framework-frontend:v4
+    container_name: llm-eval-frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
