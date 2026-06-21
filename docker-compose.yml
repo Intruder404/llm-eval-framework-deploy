@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
   backend:
-    image: ghcr.io/intruder404/llm-eval-framework-backend:v4
+    image: ghcr.io/intruder404/llm-eval-framework-backend:v5
     container_name: llm-eval-backend
     ports:
       - "8000:8000"
@@ -10,16 +10,46 @@ services:
       - ./input:/app/input
       - ./output:/app/output
       - ./configs:/app/configs
+      - ./s2_corrected_data:/app/s2_corrected_data
     environment:
       - LLM_API_KEY=${LLM_API_KEY:-EMPTY}
       - LLM_BASE_URL=${LLM_BASE_URL:-http://host.docker.internal:8000/v1}
+      - VLLM_EMBEDDING_API_BASE=http://ollama:11434/v1
     restart: unless-stopped
 
   frontend:
-    image: ghcr.io/intruder404/llm-eval-framework-frontend:v4
+    image: ghcr.io/intruder404/llm-eval-framework-frontend:v5
     container_name: llm-eval-frontend
     ports:
       - "${FRONTEND_PORT:-3000}:80"
     depends_on:
       - backend
     restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+  ollama-init:
+    image: curlimages/curl
+    container_name: ollama-init
+    depends_on:
+      - ollama
+    restart: "no"
+    command: >
+      sh -c "
+        while ! curl -s http://ollama:11434/api/tags >/dev/null; do
+          echo 'Waiting for Ollama...'
+          sleep 2
+        done
+        echo 'Pulling embedding model bge-m3...'
+        curl -X POST http://ollama:11434/api/pull -d '{\"name\":\"bge-m3\"}'
+      "
+
+volumes:
+  ollama_data:
